@@ -28,7 +28,15 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain --stacktrace :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            grep -E '(^e: |^\* What went wrong:|^Execution failed|^> | error:|Could not resolve|Could not find)' "$RUNNER_TEMP/gradle-build.log" | tail -n 25 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$result"
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
